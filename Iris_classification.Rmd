@@ -1,0 +1,143 @@
+---
+title: "Iris Classification"
+author: "Matthew Newell"
+date: "2025-07-22"
+output: pdf_document
+---
+```{r, echo = FALSE}
+# Note: echo = FALSE does not output in knitted document
+library(ggplot2)
+library(caret)
+library(tinytex)
+```
+
+```{r Iris}
+head(iris)                             # Shows first few rows of data frame
+```
+First of all, lets define what an Iris is. As someone who is unfamiliar with flower terminology, this will better help me better understand the data set. An Iris is a genus, which is a group of closely related species. One can think of it as an umbrella term.
+
+Next, let's define the attributes of our data set. The five attributes are Sepal.Length, Sepal.Width, Petal.Length, Petal.Width, and Species. A sepal is the green, leafy part of the flower that lies underneath the petal and protects it. The petal is the blossoming, often colorful part of the flower.
+
+Now we can take some basic measures to examine some properties of our data set.
+
+```{r}
+# Basic properties of our data set
+
+sum(is.na(iris)) # Check to see if there is missing data
+View(iris)       # Show as a spreadsheet in a separate tab
+class(iris)      # Show the data type, which happens to be a data frame
+str(iris)        # Show the structure
+                 # This also tells you the number of observations, which can be                       useful
+summary(iris)    # summary statistics
+```
+These functions have informed us of several key aspects of our data set.
+1. There is no missing data
+2. It is a data frame with 150 observations and 5 variables
+3. Species is a factor with 3 levels i.e. 3 different species of iris
+4. Basic summary statistics (mean, median, min, etc)
+5. There is 50 observations of each species (evenly distributed amongst species)
+
+```{r}
+
+ggplot(data = iris) +                                 # data set to be used
+  aes(x = Sepal.Length, y = Sepal.Width) +            # data points to be plotted
+  geom_point(aes(color = Species, shape = Species)) + # add data points                                                                    differentiated by shape and                                                         color according to species
+                                                        
+  geom_smooth(method = lm)                            # add trend line
+```
+
+```{r}
+
+ggplot(data = iris) +                                 # data set to be used
+  aes(x = Petal.Length, y = Petal.Width) +            # data points to be plotted
+  geom_point(aes(color = Species, shape = Species)) + # add data points                                                                    differentiated by shape and                                                         color according to species
+                                                        
+  geom_smooth(method = lm)                            # add trend line
+```
+
+
+```{r}
+ggplot(iris, aes(x = Petal.Length)) +
+  geom_histogram(aes(y = ..density..), fill = "skyblue", color = "black", bins = 30) +
+  geom_density(alpha = 0.7, fill = "orange") +
+  labs(title = "Histogram with Distribution Plot Overlay",
+       x = "Petal Length",
+       y = "Density")
+
+```
+
+
+```{r}
+TrainingIndex <- createDataPartition(iris$Species, p=.8, list = FALSE) 
+# taking a proportional amount of each species to ensure that the class distribution in your resulting partitions is similar to the original dataset
+TrainingSet <- iris[TrainingIndex,]
+TestingSet <- iris[-TrainingIndex,] # Subsetting exclusion
+```
+
+```{r}
+control <- trainControl(method="cv", number=10)
+metric <- "Accuracy"
+```
+
+```{r}
+# Building and LDA model
+fit.lda <- train(Species~., data=iris, method="lda", metric=metric,
+                 trControl=control)
+predictions <- predict(fit.lda, TestingSet)
+predictions
+confusionMatrix(predictions, TestingSet$Species)
+```
+
+
+```{r}
+Model <- train(Species ~ ., data = TrainingSet,
+               method = "svmPoly",
+               na.action = na.omit,
+               preProcess = c("scale", "center"),
+               trControl = trainControl(method = "none", number = 10),
+               tuneGrid = data.frame(degree = 1, scale = 1, C = 1)
+)               
+```
+
+```{r}
+Model.cv <- train(Species ~ ., data = TrainingSet,
+               method = "svmPoly",
+               na.action = na.omit,
+               preProcess = c("scale", "center"),
+               trControl = trainControl(method = "cv", number = 10),
+               tuneGrid = data.frame(degree = 1, scale = 1, C = 1)
+)               
+```
+
+```{r}
+# Apply model for prediction
+Model.training <-predict(Model, TrainingSet)
+Model.testing <-predict(Model, TestingSet)
+Model.cv <-predict(Model.cv, TrainingSet)
+```
+
+
+```{r}
+Model.training.confusion <-confusionMatrix(Model.training, TrainingSet$Species)
+Model.testing.confusion <-confusionMatrix(Model.testing, TestingSet$Species)
+Model.cv.confusion <-confusionMatrix(Model.cv, TrainingSet$Species)
+```
+
+
+```{r}
+print(Model.training.confusion)
+print(Model.testing.confusion)
+print(Model.cv.confusion)
+```
+
+
+```{r}
+Importance <- varImp(Model)
+plot(Importance)
+plot(Importance, col = "red")
+```
+
+
+
+
+
